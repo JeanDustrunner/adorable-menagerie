@@ -6,6 +6,13 @@ import { resolve } from 'node:path';
 const decorDir = resolve(import.meta.dirname, '../../public/decor');
 const files = readdirSync(decorDir);
 const MAX_BYTES = 250_000;
+// The faint pattern loads on every page below 96rem and shows at 14% opacity,
+// so it gets a much tighter budget.
+const MAX_PATTERN_BYTES = 60_000;
+
+function maxBytes(file: string): number {
+  return file === 'houses-pattern.webp' ? MAX_PATTERN_BYTES : MAX_BYTES;
+}
 
 function webpChunks(data: Buffer): string[] {
   expect(data.toString('latin1', 0, 4)).toBe('RIFF');
@@ -35,7 +42,7 @@ describe('decor images', () => {
     '%s is a small WebP with no EXIF, XMP or ICC chunk',
     (file) => {
       const data = readFileSync(resolve(decorDir, file));
-      expect(data.length).toBeLessThanOrEqual(MAX_BYTES);
+      expect(data.length).toBeLessThanOrEqual(maxBytes(file));
       const chunks = webpChunks(data);
       expect(chunks).not.toContain('EXIF');
       expect(chunks).not.toContain('XMP ');

@@ -34,7 +34,8 @@ body {
  * Below 96rem the side margins are too narrow for the strips, so a faint house
  * pattern sits behind the content instead. It is drawn on a pseudo-element so
  * that only the pattern is faded, never the content. specs/app/tokens.spec.ts
- * checks text contrast against the pattern at its darkest.
+ * checks text contrast against the pattern at its darkest. People who ask for
+ * more contrast (or use forced colours) get a plain background.
  */
 main {
   --decor-faint-opacity: 0.14;
@@ -43,7 +44,7 @@ main {
   isolation: isolate;
 }
 
-@media (width < 96rem) {
+@media (width < 96rem) and (prefers-contrast: no-preference) and (forced-colors: none) {
   main::before {
     content: '';
     position: absolute;
@@ -57,7 +58,7 @@ main {
 }
 
 /* Wide screens: whole strips of houses in the margins outside --content-max. */
-@media (min-width: 96rem) {
+@media (width >= 96rem) {
   main {
     --decor-width: min(calc((100vw - var(--content-max)) / 2 - 3rem), 14rem);
 

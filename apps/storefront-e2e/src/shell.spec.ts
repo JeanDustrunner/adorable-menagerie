@@ -155,22 +155,40 @@ test.describe('side decoration', () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/toys');
       expect(await mainStyle(page, 'backgroundImage')).toBe('none');
-      const pattern = await page.evaluate(
-        () =>
-          getComputedStyle(
-            document.querySelector('main') as Element,
-            '::before',
-          ).backgroundImage,
+      const layer = await page.evaluate(() => {
+        const style = getComputedStyle(
+          document.querySelector('main') as Element,
+          '::before',
+        );
+        return {
+          image: style.backgroundImage,
+          zIndex: style.zIndex,
+          pointerEvents: style.pointerEvents,
+        };
+      });
+      expect(layer.image).toContain('houses-pattern.webp');
+      // Painted behind the content, and never in the way of a click.
+      expect(layer.zIndex).toBe('-1');
+      expect(layer.pointerEvents).toBe('none');
+      expect((await page.request.get('/decor/houses-pattern.webp')).ok()).toBe(
+        true,
       );
-      expect(pattern).toContain('houses-pattern.webp');
-      // Behind the content: pointer events and reading order are untouched.
-      await page
-        .getByRole('main')
-        .getByRole('link')
-        .first()
-        .click({ trial: true });
     });
   }
+
+  test('drops the faint pattern for people who ask for more contrast', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/toys');
+    const pattern = await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector('main') as Element, '::before')
+          .backgroundImage,
+    );
+    expect(pattern).toBe('none');
+  });
 
   test('drops the faint pattern where the side strips show', async ({
     page,
@@ -196,6 +214,9 @@ test.describe('side decoration', () => {
         (el) => getComputedStyle(el).backgroundImage,
       );
       expect(image).toContain('village-row.webp');
+      expect((await page.request.get('/decor/village-row.webp')).ok()).toBe(
+        true,
+      );
       const rowBox = await row.boundingBox();
       const footerBox = await page.getByRole('contentinfo').boundingBox();
       expect(rowBox?.height ?? 0).toBeGreaterThan(40);
