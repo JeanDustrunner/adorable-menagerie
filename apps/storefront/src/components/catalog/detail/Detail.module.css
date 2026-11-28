@@ -68,6 +68,63 @@
   background: var(--color-tint-1);
 }
 
+/* The frame takes the cover's size; other photos are fitted inside it. */
+.stage {
+  position: relative;
+  max-width: 100%;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--color-tint-1);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.layerShown {
+  opacity: 1;
+}
+
+/* Shown only if loading takes longer than a blink, so fast swaps never flash it. */
+.spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 -1.25rem;
+  border: 4px solid var(--color-card);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  opacity: 0;
+  animation:
+    spinner-appear 0s 150ms forwards,
+    spinner-turn 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: spinner-appear 0s 150ms forwards;
+  }
+}
+
+@keyframes spinner-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spinner-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
 /* Photos come in different shapes; square crops keep the thumbnail row even. */
 .thumb {
   display: block;

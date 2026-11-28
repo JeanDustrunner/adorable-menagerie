@@ -151,6 +151,45 @@ test.describe('item detail /toys/[slug]', () => {
     await expect(large).toHaveAttribute('alt', coverAlt ?? '');
   });
 
+  test('keeps the frame and the current photo while a slow photo loads', async ({
+    page,
+  }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    const stage = main.locator('[aria-busy]');
+    const before = await stage.boundingBox();
+    const coverAlt = await main.getByRole('img').getAttribute('alt');
+
+    // Hold the large version of photo 4 until the test lets it through.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => decodeURIComponent(url.href).includes('smok-szafir-4.jpg'),
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+    );
+
+    await main.getByRole('button', { name: /^Zdjęcie 4 z 4/ }).click();
+    await expect(stage).toHaveAttribute('aria-busy', 'true');
+    await expect(main.getByRole('img')).toHaveAttribute('alt', coverAlt ?? '');
+    const spinner = stage.locator('span[aria-hidden="true"]');
+    await expect
+      .poll(() => spinner.evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('1');
+    expect(await stage.boundingBox()).toEqual(before);
+
+    release();
+    await expect(stage).toHaveAttribute('aria-busy', 'false');
+    await expect(main.getByRole('img')).toHaveAttribute(
+      'alt',
+      /czarodziejskiej czapce/,
+    );
+    await expect(spinner).toHaveCount(0);
+    expect(await stage.boundingBox()).toEqual(before);
+  });
+
   test('thumbnails work from the keyboard', async ({ page }) => {
     await page.goto('/toys/smok-szafir');
     const third = page

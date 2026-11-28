@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PhotoGallery } from '../../../../src/components/catalog/detail/PhotoGallery';
 import { photo } from '../../../lib/catalog/builders';
@@ -12,6 +12,19 @@ const photos = [
 function mainPhoto(): HTMLElement {
   // Thumbnails are decorative inside their buttons, so the only img is the main one.
   return screen.getByRole('img');
+}
+
+/** A large photo layer in the frame (thumbnails carry no data-photo). */
+function layer(container: HTMLElement, file: string): HTMLElement {
+  const img = container.querySelector<HTMLElement>(`[data-photo="${file}"]`);
+  if (!img) throw new Error(`No layer for ${file}`);
+  return img;
+}
+
+/** next/image reports a load only after the image decodes, a microtask later. */
+async function loadLayer(container: HTMLElement, file: string, alt: string) {
+  fireEvent.load(layer(container, file));
+  await waitFor(() => expect(mainPhoto().getAttribute('alt')).toBe(alt));
 }
 
 describe('PhotoGallery', () => {
@@ -38,18 +51,63 @@ describe('PhotoGallery', () => {
     ]);
   });
 
-  it('shows the chosen thumbnail as the main photo, and can go back', () => {
-    render(<PhotoGallery photos={photos} />);
+  it('keeps the current photo up until the chosen one has loaded', async () => {
+    const { container } = render(<PhotoGallery photos={photos} />);
+    const stage = container.querySelector('[aria-busy]');
     fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 3 z 3/ }));
-    expect(mainPhoto().getAttribute('alt')).toBe('Smok z tyłu');
-    expect(mainPhoto().getAttribute('src')).toContain('smok-3.jpg');
+
+    // Chosen at once, shown when ready: the cover stays and the frame is busy.
     expect(
       screen
         .getByRole('button', { name: /Zdjęcie 3 z 3/ })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+    expect(mainPhoto().getAttribute('alt')).toBe('Smok z przodu');
+    expect(stage?.getAttribute('aria-busy')).toBe('true');
 
+    await loadLayer(container, 'smok-3.jpg', 'Smok z tyłu');
+    expect(mainPhoto().getAttribute('src')).toContain('smok-3.jpg');
+    expect(stage?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('always keeps the cover in place, so the frame never changes size', async () => {
+    const { container } = render(<PhotoGallery photos={photos} />);
+    fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }));
+    await loadLayer(container, 'smok-2.jpg', 'Smok z boku');
+    // The cover is still there underneath, hidden from assistive technology.
+    expect(layer(container, 'smok-1.jpg').getAttribute('alt')).toBe('');
+  });
+
+  it('goes back to the cover at once', async () => {
+    const { container } = render(<PhotoGallery photos={photos} />);
+    fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }));
+    await loadLayer(container, 'smok-2.jpg', 'Smok z boku');
     fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 1 z 3/ }));
+    expect(mainPhoto().getAttribute('alt')).toBe('Smok z przodu');
+    expect(
+      container.querySelector('[aria-busy]')?.getAttribute('aria-busy'),
+    ).toBe('false');
+  });
+
+  it('shows an already loaded photo at once when chosen again', async () => {
+    const { container } = render(<PhotoGallery photos={photos} />);
+    fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }));
+    await loadLayer(container, 'smok-2.jpg', 'Smok z boku');
+    fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 1 z 3/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }));
+    expect(mainPhoto().getAttribute('alt')).toBe('Smok z boku');
+  });
+
+  it('starts loading a photo when its thumbnail is hovered or focused', () => {
+    const { container } = render(<PhotoGallery photos={photos} />);
+    expect(container.querySelector('[data-photo="smok-2.jpg"]')).toBeNull();
+    fireEvent.pointerEnter(
+      screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }),
+    );
+    expect(container.querySelector('[data-photo="smok-2.jpg"]')).not.toBeNull();
+    fireEvent.focus(screen.getByRole('button', { name: /Zdjęcie 3 z 3/ }));
+    expect(container.querySelector('[data-photo="smok-3.jpg"]')).not.toBeNull();
+    // Warming up does not change the photo on show.
     expect(mainPhoto().getAttribute('alt')).toBe('Smok z przodu');
   });
 
