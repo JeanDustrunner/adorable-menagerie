@@ -47,31 +47,36 @@
 }
 
 .gallery {
+  --frame-height: clamp(16rem, calc(100svh - 19rem), 40rem);
+
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 0.75rem;
+  /* As wide as the 3:4 frame, set here so the thumbnail row can never widen it. */
+  width: calc(var(--frame-height) * 3 / 4);
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .gallery {
+    width: 100%;
+  }
 }
 
 /*
- * The cover and the thumbnail row must fit on one screen (owner feedback,
- * 2026-11-26): the cover's height follows the viewport, leaving room for the
- * header, breadcrumb and thumbnails, and keeps its own proportions.
+ * A fixed 3:4 frame (the shape of every cover), sized by CSS alone, so nothing
+ * moves while photos load or when switching. Every photo fills it, cropped
+ * (owner decision, 2026-11-28). The frame and the thumbnail row must fit on one
+ * screen (owner feedback, 2026-11-26): its height follows the viewport, leaving
+ * room for the header, breadcrumb and thumbnails.
  */
-.cover {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: clamp(16rem, calc(100svh - 19rem), 40rem);
-  border-radius: var(--radius);
-  background: var(--color-tint-1);
-}
-
-/* The frame takes the cover's size; other photos are fitted inside it. */
 .stage {
   position: relative;
-  max-width: 100%;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-tint-1);
 }
 
 .layer {
@@ -79,9 +84,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: var(--radius);
-  background: var(--color-tint-1);
+  object-fit: cover;
   opacity: 0;
   pointer-events: none;
 }
@@ -129,16 +132,21 @@
 .thumb {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: calc(var(--radius) / 1.5);
   background: var(--color-tint-1);
 }
 
-/* A link without JavaScript, a button after; both look the same. */
+/*
+ * A link without JavaScript, a button after; both look the same. A button
+ * shrinks to its content unless told otherwise, and an image still loading has
+ * no width to give it, so it fills its cell explicitly.
+ */
 .thumbControl {
   display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   border-radius: calc(var(--radius) / 1.5);
@@ -159,8 +167,9 @@
 }
 
 /*
- * One row that never wraps: thumbnails shrink to share the cover's width, so the
- * cover and the whole row stay on one screen (catalog e2e).
+ * One row that never wraps, as wide as the gallery (the frame); the tracks ignore
+ * the images' own sizes (fixed 0 to 5rem), so every thumbnail gets the same size
+ * before and after loading, and they shrink together when the frame is narrow.
  */
 .thumbs {
   display: grid;

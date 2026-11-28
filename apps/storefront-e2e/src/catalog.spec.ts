@@ -190,6 +190,47 @@ test.describe('item detail /toys/[slug]', () => {
     expect(await stage.boundingBox()).toEqual(before);
   });
 
+  test('lays out the 3:4 frame and equal thumbnails before any photo loads', async ({
+    page,
+  }) => {
+    // Photos are still on their way (held open): the layout must not wait for them.
+    await page.route(
+      /\/(_next\/image|photos\/)/,
+      () => new Promise<void>(() => undefined),
+    );
+    await page.goto('/toys/smok-szafir', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    // Interactive means scripts ran, and scripts run only after the stylesheets.
+    await expect(main.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(4);
+
+    const frame = await main.locator('[aria-busy]').boundingBox();
+    expect(frame?.width ?? 0).toBeGreaterThan(200);
+    expect((frame?.width ?? 0) / (frame?.height ?? 1)).toBeCloseTo(0.75, 1);
+
+    const widths = await main
+      .locator('ul img')
+      .evaluateAll((imgs) => imgs.map((i) => i.getBoundingClientRect().width));
+    expect(widths).toHaveLength(4);
+    expect(Math.min(...widths)).toBeGreaterThan(40);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+
+    // The row never sticks out past the frame's edges.
+    const row = await main.locator('ul').first().boundingBox();
+    expect((row?.x ?? 0) + (row?.width ?? 0)).toBeLessThanOrEqual(
+      (frame?.x ?? 0) + (frame?.width ?? 0) + 0.5,
+    );
+  });
+
+  test('crops every photo to fill the frame', async ({ page }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    const frame = await main.locator('[aria-busy]').boundingBox();
+    await main.getByRole('button', { name: /^Zdjęcie 4 z 4/ }).click();
+    const square = main.getByRole('img', { name: /czarodziejskiej czapce/ });
+    await expect(square).toHaveCSS('object-fit', 'cover');
+    expect(await square.boundingBox()).toEqual(frame);
+  });
+
   test('thumbnails work from the keyboard', async ({ page }) => {
     await page.goto('/toys/smok-szafir');
     const third = page

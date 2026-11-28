@@ -8,7 +8,8 @@ import styles from './Detail.module.css';
 import { usePhotoSwitch } from './usePhotoSwitch';
 import type { PhotoSwitch } from './usePhotoSwitch';
 
-const LARGE_SIZES = '(max-width: 767px) 100vw, 50vw';
+// The frame is at most 40rem tall at 3:4, so at most 30rem wide.
+const LARGE_SIZES = '(max-width: 767px) 100vw, 30rem';
 
 interface PhotoGalleryProps {
   readonly photos: Photos;
@@ -37,35 +38,27 @@ interface PartProps {
 }
 
 /**
- * The cover always stays in the flow and sets the frame's size (the page's LCP),
- * so switching never moves the layout. Other photos are layered on top, fitted
- * inside the same frame, and shown only once loaded.
+ * A fixed frame (sized by CSS) with each photo as a layer cropped to fill it.
+ * The cover is always mounted (the page's LCP); other photos mount when first
+ * warmed or chosen, and show only once loaded.
  */
 function Stage({ photos, photoSwitch }: PartProps) {
   const { shown, chosen, mounted, loaded } = photoSwitch;
-  const [cover] = photos;
   const busy = chosen !== shown;
   return (
     <div className={styles.stage} aria-busy={busy}>
-      <Image
-        src={photoSrc(cover)}
-        alt={shown === 0 ? cover.alt : ''}
-        data-photo={cover.file}
-        width={cover.width}
-        height={cover.height}
-        sizes={LARGE_SIZES}
-        loading="eager"
-        fetchPriority="high"
-        className={styles.cover}
-      />
-      {mounted.map((index) => (
-        <Layer
-          key={photos[index]?.file ?? index}
-          photo={photos[index] ?? cover}
-          visible={index === shown}
-          onLoad={() => loaded(index)}
-        />
-      ))}
+      {[0, ...mounted].map((index) => {
+        const photo = photos[index] ?? photos[0];
+        return (
+          <Layer
+            key={photo.file}
+            photo={photo}
+            visible={index === shown}
+            cover={index === 0}
+            onLoad={() => loaded(index)}
+          />
+        );
+      })}
       {busy && <span className={styles.spinner} aria-hidden="true" />}
     </div>
   );
@@ -74,10 +67,11 @@ function Stage({ photos, photoSwitch }: PartProps) {
 interface LayerProps {
   readonly photo: Photo;
   readonly visible: boolean;
+  readonly cover: boolean;
   readonly onLoad: () => void;
 }
 
-function Layer({ photo, visible, onLoad }: LayerProps) {
+function Layer({ photo, visible, cover, onLoad }: LayerProps) {
   return (
     <Image
       src={photoSrc(photo)}
@@ -87,6 +81,7 @@ function Layer({ photo, visible, onLoad }: LayerProps) {
       height={photo.height}
       sizes={LARGE_SIZES}
       loading="eager"
+      fetchPriority={cover ? 'high' : 'auto'}
       onLoad={onLoad}
       className={`${styles.layer} ${visible ? styles.layerShown : ''}`}
     />

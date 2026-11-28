@@ -70,7 +70,7 @@ describe('PhotoGallery', () => {
     expect(stage?.getAttribute('aria-busy')).toBe('false');
   });
 
-  it('always keeps the cover in place, so the frame never changes size', async () => {
+  it('keeps the cover loaded underneath, hidden from assistive technology', async () => {
     const { container } = render(<PhotoGallery photos={photos} />);
     fireEvent.click(screen.getByRole('button', { name: /Zdjęcie 2 z 3/ }));
     await loadLayer(container, 'smok-2.jpg', 'Smok z boku');
