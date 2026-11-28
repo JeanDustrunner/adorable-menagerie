@@ -5,6 +5,7 @@ import { DemoNotice } from '../components/shell/DemoNotice';
 import { SiteFooter } from '../components/shell/SiteFooter';
 import { SiteHeader } from '../components/shell/SiteHeader';
 import { SkipLink } from '../components/shell/SkipLink';
+import { VillageRow } from '../components/shell/VillageRow';
 import { siteLanguage, siteMetadata } from '../lib/site';
 import './global.css';
 
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main id="main" tabIndex={-1}>
           {children}
         </main>
+        <VillageRow />
         <SiteFooter />
       </body>
     </html>

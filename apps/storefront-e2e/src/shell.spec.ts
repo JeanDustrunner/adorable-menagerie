@@ -148,9 +148,64 @@ test.describe('side decoration', () => {
     });
   }
 
-  test('leaves smaller screens plain', async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 768 });
+  for (const width of [375, 1366]) {
+    test(`uses a faint house pattern instead of side strips at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/toys');
+      expect(await mainStyle(page, 'backgroundImage')).toBe('none');
+      const pattern = await page.evaluate(
+        () =>
+          getComputedStyle(
+            document.querySelector('main') as Element,
+            '::before',
+          ).backgroundImage,
+      );
+      expect(pattern).toContain('houses-pattern.webp');
+      // Behind the content: pointer events and reading order are untouched.
+      await page
+        .getByRole('main')
+        .getByRole('link')
+        .first()
+        .click({ trial: true });
+    });
+  }
+
+  test('drops the faint pattern where the side strips show', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
     await page.goto('/toys');
-    expect(await mainStyle(page, 'backgroundImage')).toBe('none');
+    const pattern = await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector('main') as Element, '::before')
+          .backgroundImage,
+    );
+    expect(pattern).toBe('none');
   });
+
+  for (const width of [375, 1920]) {
+    test(`puts a row of houses on top of the footer at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/toys');
+      const row = page.locator('main + [aria-hidden="true"]');
+      const image = await row.evaluate(
+        (el) => getComputedStyle(el).backgroundImage,
+      );
+      expect(image).toContain('village-row.webp');
+      const rowBox = await row.boundingBox();
+      const footerBox = await page.getByRole('contentinfo').boundingBox();
+      expect(rowBox?.height ?? 0).toBeGreaterThan(40);
+      // Full width, like the footer it stands on.
+      expect(rowBox?.width).toBeCloseTo(footerBox?.width ?? 0, 0);
+      expect(
+        Math.abs(
+          (rowBox?.y ?? 0) + (rowBox?.height ?? 0) - (footerBox?.y ?? 0),
+        ),
+      ).toBeLessThan(1);
+    });
+  }
 });

@@ -21,11 +21,13 @@ function webpChunks(data: Buffer): string[] {
 }
 
 describe('decor images', () => {
-  it('has the logo and both side strips', () => {
+  it('has the logo, both side strips, the faint pattern and the village row', () => {
     expect(files.sort()).toEqual([
       'houses-left.webp',
+      'houses-pattern.webp',
       'houses-right.webp',
       'logo.webp',
+      'village-row.webp',
     ]);
   });
 

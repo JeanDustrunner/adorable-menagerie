@@ -66,12 +66,52 @@ const pairs: ReadonlyArray<readonly [string, string, number]> = [
   ['--color-focus-on-inverse', '--color-surface-inverse', 3],
 ];
 
+// The faint house pattern behind page content (global.css) is drawn at a fixed
+// opacity. Assume its darkest ink is pure black: the page background it produces
+// must still keep every text role readable.
+const globalCss = readFileSync(
+  resolve(import.meta.dirname, '../../src/app/global.css'),
+  'utf8',
+);
+const faintOpacity = Number(
+  globalCss.match(/--decor-faint-opacity:\s*([\d.]+);/)?.[1],
+);
+
+function overlayBlack(hex: string, opacity: number): string {
+  const channels = hex.replace('#', '').match(/../g) ?? [];
+  return `#${channels
+    .map((c) => Math.round(parseInt(c, 16) * (1 - opacity)))
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 describe('default theme contrast', () => {
   it.each(pairs)('%s on %s is at least %s:1', (fg, bg, min) => {
     expect(
       contrast(resolveColour(fg), resolveColour(bg)),
     ).toBeGreaterThanOrEqual(min);
   });
+
+  it('declares a faint-decoration opacity of at most 0.2', () => {
+    expect(faintOpacity).toBeGreaterThan(0);
+    expect(faintOpacity).toBeLessThanOrEqual(0.2);
+  });
+
+  it.each([
+    ['--color-text', 7],
+    ['--color-text-muted', 4.5],
+    ['--color-primary', 4.5],
+    ['--color-focus', 3],
+  ] as const)(
+    '%s stays at least %s:1 over the faint pattern at its darkest',
+    (fg, min) => {
+      const darkest = overlayBlack(
+        resolveColour('--color-background'),
+        faintOpacity,
+      );
+      expect(contrast(resolveColour(fg), darkest)).toBeGreaterThanOrEqual(min);
+    },
+  );
 
   it('roles reference only palette variables', () => {
     for (const [name, value] of vars) {
