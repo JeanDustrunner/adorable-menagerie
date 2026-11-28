@@ -37,11 +37,20 @@ describe('ItemDetail', () => {
     expect(h1s.map((h) => h.textContent)).toEqual(['Smok Szafir']);
   });
 
-  it('shows every photo, cover first', () => {
+  it('shows the cover large and a thumbnail for every photo', () => {
     render(<ItemDetail item={available} posts={[]} canLink={always} />);
     expect(
       screen.getAllByRole('img').map((i) => i.getAttribute('alt')),
-    ).toEqual(['Smok z przodu', 'Smok z boku', 'Smok z tyłu']);
+    ).toEqual(['Smok z przodu']);
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Zdjęcie/ })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual([
+      'Zdjęcie 1 z 3: Smok z przodu',
+      'Zdjęcie 2 z 3: Smok z boku',
+      'Zdjęcie 3 z 3: Smok z tyłu',
+    ]);
   });
 
   it('shows price, availability and each description paragraph', () => {
@@ -79,7 +88,13 @@ describe('ItemDetail', () => {
     const { container } = render(
       <ItemDetail item={available} posts={[]} canLink={always} />,
     );
-    expect(container.querySelector('button, form, input')).toBeNull();
+    expect(container.querySelector('form, input')).toBeNull();
+    // The only buttons are the photo thumbnails.
+    const buttons = [...container.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.getAttribute('aria-label')).toMatch(/^Zdjęcie \d+ z \d+: /);
+    }
   });
 
   it('puts an available item under "Przytulanki" in the breadcrumb', () => {

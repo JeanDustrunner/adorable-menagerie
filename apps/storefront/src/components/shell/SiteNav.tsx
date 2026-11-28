@@ -2,24 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { isActive } from '../../lib/navigation';
 import type { NavItem } from '../../lib/navigation';
+import { useHydrated } from '../../lib/useHydrated';
 import styles from './SiteNav.module.css';
 
 const LIST_ID = 'site-nav-list';
-
-const subscribeNever = () => () => undefined;
-
-/** False while rendering on the server and during hydration, true afterwards. */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false,
-  );
-}
 
 interface SiteNavProps {
   readonly items: readonly NavItem[];

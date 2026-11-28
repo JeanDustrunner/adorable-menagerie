@@ -79,9 +79,36 @@
   background: var(--color-tint-1);
 }
 
+/* A link without JavaScript, a button after; both look the same. */
+.thumbControl {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) / 1.5);
+  background: none;
+  cursor: pointer;
+}
+
+.thumbControl:hover .thumb {
+  opacity: 0.85;
+}
+
+/*
+ * The photo on show is framed, so the choice is visible without colour alone. A
+ * shadow ring, not an outline, so the keyboard focus ring still shows around it.
+ */
+.thumbControl[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+/*
+ * One row that never wraps: thumbnails shrink to share the cover's width, so the
+ * cover and the whole row stay on one screen (catalog e2e).
+ */
 .thumbs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 5rem);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 5rem);
   gap: 0.75rem;
   width: 100%;
   margin: 0;

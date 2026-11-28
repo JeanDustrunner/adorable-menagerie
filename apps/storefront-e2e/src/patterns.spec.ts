@@ -41,7 +41,12 @@ test.describe('patterns /patterns', () => {
     await expect(page.getByRole('main').locator('button, form')).toHaveCount(0);
 
     await page.goto('/patterns/wzor-smok-szafir');
-    await expect(page.getByRole('main').locator('button, form')).toHaveCount(0);
+    const main = page.getByRole('main');
+    await expect(main.locator('form')).toHaveCount(0);
+    // The only buttons are the photo thumbnails.
+    await expect(
+      main.locator('button:not([aria-label^="Zdjęcie "])'),
+    ).toHaveCount(0);
   });
 });
 
@@ -80,7 +85,7 @@ test.describe('pattern detail /patterns/[slug]', () => {
   test('every photo actually loads', async ({ page }) => {
     await page.goto('/patterns/wzor-konik-karmel');
 
-    const images = page.getByRole('main').getByRole('img');
+    const images = page.getByRole('main').locator('img');
     for (const image of await images.all()) {
       await image.scrollIntoViewIfNeeded();
       await expect
