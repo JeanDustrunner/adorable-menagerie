@@ -45,7 +45,12 @@ test.describe('catalog /toys', () => {
     await expect(page.getByRole('main').locator('button, form')).toHaveCount(0);
 
     await page.goto('/toys/konik-karmel');
-    await expect(page.getByRole('main').locator('button, form')).toHaveCount(0);
+    const main = page.getByRole('main');
+    await expect(main.locator('form')).toHaveCount(0);
+    // The only buttons are the photo thumbnails.
+    await expect(
+      main.locator('button:not([aria-label^="Zdjęcie "])'),
+    ).toHaveCount(0);
   });
 
   test('a card is reached by tabbing from the top and opened with Enter', async ({
@@ -86,7 +91,9 @@ test.describe('item detail /toys/[slug]', () => {
 
     await expect(page).toHaveTitle('Smok Szafir | Adorable Menagerie');
     const main = page.getByRole('main');
-    await expect(main.getByRole('img')).toHaveCount(4);
+    // One large photo; the thumbnails are named buttons with decorative images.
+    await expect(main.getByRole('img')).toHaveCount(1);
+    await expect(main.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(4);
     await expect(main).toContainText('Dostępny');
     await expect(main.locator('dt').first()).toHaveText('Wymiary');
     await expect(
@@ -99,7 +106,8 @@ test.describe('item detail /toys/[slug]', () => {
   test('every photo actually loads', async ({ page }) => {
     await page.goto('/toys/smok-szafir');
 
-    const images = page.getByRole('main').getByRole('img');
+    const images = page.getByRole('main').locator('img');
+    await expect(images).toHaveCount(5);
     for (const image of await images.all()) {
       await image.scrollIntoViewIfNeeded();
       await expect
@@ -123,6 +131,116 @@ test.describe('item detail /toys/[slug]', () => {
     );
   });
 
+  test('clicking a thumbnail shows that photo large, and the cover comes back', async ({
+    page,
+  }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    const large = main.getByRole('img');
+    const coverAlt = await large.getAttribute('alt');
+    const second = main.getByRole('button', { name: /^Zdjęcie 2 z 4/ });
+
+    await second.click();
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+    await expect(large).not.toHaveAttribute('alt', coverAlt ?? '');
+    await expect
+      .poll(() => large.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+
+    await main.getByRole('button', { name: /^Zdjęcie 1 z 4/ }).click();
+    await expect(large).toHaveAttribute('alt', coverAlt ?? '');
+  });
+
+  test('keeps the frame and the current photo while a slow photo loads', async ({
+    page,
+  }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    const stage = main.locator('[aria-busy]');
+    const before = await stage.boundingBox();
+    const coverAlt = await main.getByRole('img').getAttribute('alt');
+
+    // Hold the large version of photo 4 until the test lets it through.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => decodeURIComponent(url.href).includes('smok-szafir-4.jpg'),
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+    );
+
+    await main.getByRole('button', { name: /^Zdjęcie 4 z 4/ }).click();
+    await expect(stage).toHaveAttribute('aria-busy', 'true');
+    await expect(main.getByRole('img')).toHaveAttribute('alt', coverAlt ?? '');
+    const spinner = stage.locator('span[aria-hidden="true"]');
+    await expect
+      .poll(() => spinner.evaluate((el) => getComputedStyle(el).opacity))
+      .toBe('1');
+    expect(await stage.boundingBox()).toEqual(before);
+
+    release();
+    await expect(stage).toHaveAttribute('aria-busy', 'false');
+    await expect(main.getByRole('img')).toHaveAttribute(
+      'alt',
+      /czarodziejskiej czapce/,
+    );
+    await expect(spinner).toHaveCount(0);
+    expect(await stage.boundingBox()).toEqual(before);
+  });
+
+  test('lays out the 3:4 frame and equal thumbnails before any photo loads', async ({
+    page,
+  }) => {
+    // Photos are still on their way (held open): the layout must not wait for them.
+    await page.route(
+      /\/(_next\/image|photos\/)/,
+      () => new Promise<void>(() => undefined),
+    );
+    await page.goto('/toys/smok-szafir', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    // Interactive means scripts ran, and scripts run only after the stylesheets.
+    await expect(main.getByRole('button', { name: /^Zdjęcie/ })).toHaveCount(4);
+
+    const frame = await main.locator('[aria-busy]').boundingBox();
+    expect(frame?.width ?? 0).toBeGreaterThan(200);
+    expect((frame?.width ?? 0) / (frame?.height ?? 1)).toBeCloseTo(0.75, 1);
+
+    const widths = await main
+      .locator('ul img')
+      .evaluateAll((imgs) => imgs.map((i) => i.getBoundingClientRect().width));
+    expect(widths).toHaveLength(4);
+    expect(Math.min(...widths)).toBeGreaterThan(40);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+
+    // The row never sticks out past the frame's edges.
+    const row = await main.locator('ul').first().boundingBox();
+    expect((row?.x ?? 0) + (row?.width ?? 0)).toBeLessThanOrEqual(
+      (frame?.x ?? 0) + (frame?.width ?? 0) + 0.5,
+    );
+  });
+
+  test('crops every photo to fill the frame', async ({ page }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    const frame = await main.locator('[aria-busy]').boundingBox();
+    await main.getByRole('button', { name: /^Zdjęcie 4 z 4/ }).click();
+    const square = main.getByRole('img', { name: /czarodziejskiej czapce/ });
+    await expect(square).toHaveCSS('object-fit', 'cover');
+    expect(await square.boundingBox()).toEqual(frame);
+  });
+
+  test('thumbnails work from the keyboard', async ({ page }) => {
+    await page.goto('/toys/smok-szafir');
+    const third = page
+      .getByRole('main')
+      .getByRole('button', { name: /^Zdjęcie 3 z 4/ });
+    await third.focus();
+    await page.keyboard.press('Enter');
+    await expect(third).toHaveAttribute('aria-pressed', 'true');
+  });
+
   for (const slug of ['prototyp-sowa', 'nie-ma-takiej-przytulanki']) {
     test(`returns the Polish 404 for ${slug}`, async ({ page }) => {
       const response = await page.goto(`/toys/${slug}`);
@@ -133,6 +251,19 @@ test.describe('item detail /toys/[slug]', () => {
       ).toBeVisible();
     });
   }
+});
+
+test.describe('item detail without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('links each thumbnail to the full photo instead', async ({ page }) => {
+    await page.goto('/toys/smok-szafir');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('button')).toHaveCount(0);
+    const links = main.getByRole('link', { name: /^Zdjęcie \d+ z 4/ });
+    await expect(links).toHaveCount(4);
+    await expect(links.nth(1)).toHaveAttribute('href', /^\/photos\/.+\.jpg$/);
+  });
 });
 
 test.describe('catalog on a phone', () => {
@@ -163,8 +294,8 @@ for (const viewport of [
     }) => {
       await page.goto('/toys/smok-szafir');
 
-      const images = page.getByRole('main').getByRole('img');
-      await expect(images).toHaveCount(4);
+      const images = page.getByRole('main').locator('img');
+      await expect(images).toHaveCount(5);
       for (const image of await images.all()) {
         const box = await image.boundingBox();
         expect(box).not.toBeNull();

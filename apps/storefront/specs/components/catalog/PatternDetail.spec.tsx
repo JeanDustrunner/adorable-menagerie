@@ -32,7 +32,12 @@ describe('PatternDetail', () => {
     render(<PatternDetail pattern={smok} posts={[]} canLink={always} />);
     expect(
       screen.getAllByRole('img').map((i) => i.getAttribute('alt')),
-    ).toEqual(['Gotowy smok', 'Głowa smoka']);
+    ).toEqual(['Gotowy smok']);
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Zdjęcie/ })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Zdjęcie 1 z 2: Gotowy smok', 'Zdjęcie 2 z 2: Głowa smoka']);
     expect(screen.getByText('39 zł')).toBeTruthy();
     expect(screen.getByText('Pierwszy akapit.')).toBeTruthy();
     expect(screen.getByText('Drugi akapit.')).toBeTruthy();
@@ -55,7 +60,13 @@ describe('PatternDetail', () => {
     const { container } = render(
       <PatternDetail pattern={smok} posts={[]} canLink={always} />,
     );
-    expect(container.querySelector('button, form, input')).toBeNull();
+    expect(container.querySelector('form, input')).toBeNull();
+    // The only buttons are the photo thumbnails.
+    const buttons = [...container.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.getAttribute('aria-label')).toMatch(/^Zdjęcie \d+ z \d+: /);
+    }
   });
 
   it('puts the pattern under "Wzory" in the breadcrumb', () => {
