@@ -51,7 +51,8 @@ main {
     z-index: -1;
     pointer-events: none;
     opacity: var(--decor-faint-opacity);
-    background: url('/decor/houses-pattern.webp') top center / 20rem auto repeat;
+    background: url('/decor/houses-pattern.webp') top center / 37.5rem auto
+      repeat;
   }
 }
 
