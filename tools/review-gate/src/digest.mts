@@ -91,6 +91,61 @@ export function digestStaged(git: Git, base: string): string {
   );
 }
 
+/** Options for listing changed paths; -z keeps unusual names intact. */
+const NAME_OPTIONS = [
+  '--name-only',
+  '-z',
+  '--no-ext-diff',
+  '--no-relative',
+  '--no-renames',
+  '--submodule=short',
+  '--ignore-submodules=none',
+] as const;
+
+/** Paths changed from `base` to `tip`. */
+export function changedPathsRange(
+  git: Git,
+  base: string,
+  tip: string,
+): string[] {
+  const range = [parseRevision(base), parseRevision(tip)];
+  return splitNul(
+    git.bytes(['diff', ...NAME_OPTIONS, '--end-of-options', ...range, '--']),
+  );
+}
+
+/** Paths in the staged change against `base`. */
+export function changedPathsStaged(git: Git, base: string): string[] {
+  const revision = parseRevision(base);
+  return splitNul(
+    git.bytes([
+      'diff',
+      '--cached',
+      ...NAME_OPTIONS,
+      '--end-of-options',
+      revision,
+      '--',
+    ]),
+  );
+}
+
+/**
+ * Tracked paths whose working-tree content differs from the index, with the
+ * same pinned options, so `diff.relative` or submodule ignore rules cannot
+ * hide an unstaged edit.
+ */
+export function changedPathsUnstaged(git: Git): string[] {
+  return splitNul(
+    git.bytes(['diff', ...NAME_OPTIONS, '--end-of-options', '--']),
+  );
+}
+
+const splitNul = (output: Buffer): string[] =>
+  output
+    .toString('utf8')
+    .split('\0')
+    .filter((path) => path !== '');
+
 /**
  * Reads `git patch-id` output for one diff. Anything but exactly one line of
  * a hex id and an all-zero commit field means patch-id split or skipped part
