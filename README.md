@@ -18,16 +18,16 @@ Verified locally and by the GitHub Actions workflow.
 |---|---|
 | Install | `npm ci` |
 | Run the storefront (http://localhost:3000) | `npx nx dev storefront` |
-| Lint | `npx nx run-many -t lint` |
+| Lint (fails on any warning) | `npx nx run-many -t lint -- --max-warnings=0` |
 | Type check | `npx nx run-many -t typecheck` |
-| Unit tests | `npx nx run-many -t test` |
+| Unit tests with coverage (fails below 80% of `apps/storefront/src`) | `npx nx run-many -t test -- --coverage` |
 | Build | `npx nx run-many -t build` |
 | End-to-end tests | `npx playwright install --with-deps` once, then `npx nx e2e storefront-e2e` |
 | Format check | `npx nx format:check --all` |
 
 ## Pre-commit hook
 
-`npm ci` installs a hook (`.githooks/pre-commit`) that checks formatting and fails on lint warnings in the changed projects. CI reports lint warnings but does not fail on them.
+`npm ci` installs a hook (`.githooks/pre-commit`) that checks formatting and fails on lint warnings in the changed projects. CI fails on lint warnings too, across all projects.
 
 ## License
 
