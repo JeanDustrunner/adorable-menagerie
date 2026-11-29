@@ -17,8 +17,8 @@ concurrency:
 env:
   NX_NO_CLOUD: 'true'
 
-# Lint warnings are reported in the log but do not fail the run. They are
-# enforced locally by .githooks/pre-commit.
+# Lint warnings fail the run (--max-warnings=0), and unit coverage of
+# apps/storefront/src below 80% fails the run (thresholds in vitest.config.mts).
 jobs:
   checks:
     name: Format, lint, typecheck, test, build
@@ -34,7 +34,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx nx format:check --all
-      - run: npx nx run-many -t lint typecheck test build
+      - run: npx nx run-many -t lint -- --max-warnings=0
+      - run: npx nx run-many -t test -- --coverage
+      - run: npx nx run-many -t typecheck build
 
   e2e:
     name: End-to-end (Chromium, Firefox, WebKit)

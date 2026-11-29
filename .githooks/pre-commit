@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pre-commit gate: formatting and lint warnings.
-# CI reports lint warnings but does not fail on them; this hook enforces them.
+# CI enforces the same zero-warning rule; this hook catches it before commit.
 # Installed by `npm install` / `npm ci` (the "prepare" script sets core.hooksPath).
 set -e
 
