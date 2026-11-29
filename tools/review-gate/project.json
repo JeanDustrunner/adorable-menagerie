@@ -1,0 +1,25 @@
+{
+  "name": "review-gate",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/review-gate/src",
+  "tags": [],
+  "// targets": "lint and test are inferred (eslint, vitest plugins); see nx show project review-gate",
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        {
+          "externalDependencies": ["typescript", "vitest", "@types/node"]
+        }
+      ],
+      "options": {
+        "cwd": "{projectRoot}",
+        "commands": ["tsc -p tsconfig.json --noEmit"],
+        "parallel": false
+      }
+    }
+  }
+}
