@@ -28,12 +28,13 @@ test.describe('catalog /toys', () => {
     await page.goto('/toys');
 
     const cards = page.getByRole('main').getByRole('listitem');
-    await expect(cards).toHaveCount(3);
-    await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
-      'Smok Szafir',
-      'Konik Karmel',
-      'Lama Roberto',
-    ]);
+    await expect(cards).toHaveCount(15);
+    // Newest first: the three most recently added toys lead the list.
+    const names = cards.getByRole('heading', { level: 2 });
+    await expect(names.nth(0)).toHaveText('Smok Szafir');
+    await expect(names.nth(1)).toHaveText('Konik Karmel');
+    await expect(names.nth(2)).toHaveText('Lama Roberto');
+    await expect(names.last()).toHaveText('Sukulenty w doniczkach');
     await expect(cards.filter({ hasText: 'Lama Roberto' })).toContainText(
       'Ostatnia sztuka',
     );
