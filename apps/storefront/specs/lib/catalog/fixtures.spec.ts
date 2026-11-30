@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fixtures } from '../../../src/lib/catalog/fixtures';
+import { createCatalog } from '../../../src/lib/catalog/queries';
 import { validateCatalog } from '../../../src/lib/catalog/validate';
 import { readJpegSegments, readJpegSize } from './jpeg';
 
@@ -15,6 +16,13 @@ const unique = (files: readonly string[]) => [...new Set(files)];
 describe('the demo fixtures', () => {
   it('pass every integrity rule', () => {
     expect(validateCatalog(fixtures)).toEqual([]);
+  });
+
+  // Owner, 2026-11-30: enough toys that the list scrolls on a wide screen,
+  // until the admin panel lets them add their own.
+  it('show at least 15 toys in the public list', async () => {
+    const listed = await createCatalog(fixtures).listCatalogItems();
+    expect(listed.length).toBeGreaterThanOrEqual(15);
   });
 
   it('cover every state the pages need to show', () => {
