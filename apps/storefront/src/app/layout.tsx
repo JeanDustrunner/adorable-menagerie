@@ -5,6 +5,7 @@ import { DemoNotice } from '../components/shell/DemoNotice';
 import { SiteFooter } from '../components/shell/SiteFooter';
 import { SiteHeader } from '../components/shell/SiteHeader';
 import { SkipLink } from '../components/shell/SkipLink';
+import { VillageRow } from '../components/shell/VillageRow';
 import { siteLanguage, siteMetadata } from '../lib/site';
 import './global.css';
 
@@ -25,19 +26,26 @@ const bodyFont = DM_Sans({
 export const metadata: Metadata = siteMetadata;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  // data-theme names the active palette; a future [data-theme] block in tokens.css
+  // can override the palette layer for another theme (ADR-0005).
   return (
     <html
       lang={siteLanguage}
-      data-theme="pracownia"
+      data-theme="menazeria"
       className={`${headingFont.variable} ${bodyFont.variable}`}
     >
       <body>
         <SkipLink />
         <DemoNotice />
         <SiteHeader />
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
+        {/* Wide screens paint the side houses on this wrapper, so they run on
+            behind the village row down to the footer. */}
+        <div className="page-decor">
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+          <VillageRow />
+        </div>
         <SiteFooter />
       </body>
     </html>

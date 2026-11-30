@@ -27,6 +27,57 @@ body {
   background: var(--color-background);
 }
 
+/*
+ * The owner's house illustrations decorate <main>, between header and footer.
+ * CSS backgrounds are decoration only, so assistive technology ignores them.
+ *
+ * Below 96rem the side margins are too narrow for the strips, so a faint house
+ * pattern sits behind the content instead. It is drawn on a pseudo-element so
+ * that only the pattern is faded, never the content. specs/app/tokens.spec.ts
+ * checks text contrast against the pattern at its darkest. People who ask for
+ * more contrast (or use forced colours) get a plain background.
+ */
+main {
+  --decor-faint-opacity: 0.14;
+
+  min-height: 60vh;
+  position: relative;
+  isolation: isolate;
+}
+
+@media (width < 96rem) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  main::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--decor-faint-opacity);
+    background: url('/decor/houses-pattern.webp') top center / 37.5rem auto
+      repeat;
+  }
+}
+
+/*
+ * Wide screens: houses in the margins outside --content-max, four per side in
+ * equal cells, repeating down the page. They are painted on the wrapper of
+ * <main> and the village row, so the last ones stand behind the village
+ * instead of stopping above it (owner's choice, 2026-11-30).
+ */
+@media (width >= 96rem) {
+  .page-decor {
+    --decor-width: min(calc((100vw - var(--content-max)) / 2 - 3rem), 14rem);
+
+    background-image:
+      url('/decor/houses-left.webp'), url('/decor/houses-right.webp');
+    background-repeat: no-repeat repeat;
+    background-position:
+      left 1.5rem top,
+      right 1.5rem top;
+    background-size: var(--decor-width) auto;
+  }
+}
+
 h1,
 h2,
 h3 {
@@ -44,10 +95,6 @@ h3 {
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
-}
-
-main {
-  min-height: 60vh;
 }
 
 /* The skip link moves focus here; the main area itself needs no focus ring. */
