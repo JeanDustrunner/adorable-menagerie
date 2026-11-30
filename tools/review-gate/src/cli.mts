@@ -18,6 +18,7 @@ import {
 } from './git.mts';
 import { isReviewerName, readMarker, writeMarker } from './marker.mts';
 import { evidenceProblems, requiredReviewers } from './policy.mts';
+import { isDeletion, parsePushLines } from './push-check.mts';
 
 export interface Io {
   readonly cwd: string;
@@ -25,6 +26,8 @@ export interface Io {
   out(line: string): void;
   err(line: string): void;
   now(): Date;
+  /** All of standard input; read only by `pre-push`. */
+  stdin(): string;
 }
 
 export const EXIT_OK = 0;
@@ -39,13 +42,15 @@ const RECORD_HINT =
 
 const USAGE = `usage:
   review-gate record --reviewer <name>... --open-critical <n> --open-high <n> [--report <path>] [--session <id>]
-  review-gate check --commit <sha>`;
+  review-gate check --commit <sha>
+  review-gate pre-push [<remote> [<url>]]   (ref lines on stdin, as git's pre-push hook)`;
 
 export function main(argv: readonly string[], io: Io): number {
   try {
     const [command, ...args] = argv;
     if (command === 'record') return record(args, io);
     if (command === 'check') return check(args, io);
+    if (command === 'pre-push') return prePush(args, io);
     throw new GateEnvError(USAGE);
   } catch (error) {
     if (error instanceof GateEnvError) {
@@ -89,40 +94,169 @@ function record(args: readonly string[], io: Io): number {
     recordedAt: io.now().toISOString(),
   });
   io.out(`review-gate: recorded ${options.reviewers.join(', ')} for ${digest}`);
+  warnIfHookMissing(git, io);
   return EXIT_OK;
+}
+
+/** A record is pointless if no hook will check it (`prepare` fails silently). */
+function warnIfHookMissing(git: Git, io: Io): void {
+  if (configValue(git, 'core.hooksPath') !== '.githooks') {
+    io.err(
+      'review-gate: warning: core.hooksPath is not .githooks, so the pre-push gate ' +
+        'is not installed; run `npm ci` (or `git config core.hooksPath .githooks`)',
+    );
+  }
+}
+
+/** A config value, or '' when it is unset (git exits 1). */
+function configValue(git: Git, key: string): string {
+  try {
+    return git.text(['config', '--get', key]);
+  } catch {
+    return '';
+  }
 }
 
 /** Exit 0 when recorded, clean evidence covers `--commit` against origin/main. */
 function check(args: readonly string[], io: Io): number {
   const commit = parseSha(parseCheckArgs(args));
+  return report(io, '', evaluate(openGit(io), commit));
+}
+
+/**
+ * The pre-push hook: reads git's ref lines from stdin and checks the commit
+ * behind every ref that is not being deleted. One uncovered ref refuses the push.
+ */
+function prePush(args: readonly string[], io: Io): number {
+  if (args.length > 2 || args.some((arg) => arg.startsWith('-'))) {
+    throw new GateEnvError(USAGE);
+  }
+  const refs = parsePushLines(readStdin(io)).filter((ref) => !isDeletion(ref));
+  if (refs.length === 0) return EXIT_OK;
   const git = openGit(io);
+  assertGateCommitted(git);
+  const codes = refs.map((ref) =>
+    report(
+      io,
+      `${ref.remoteRef}: `,
+      evaluate(git, peelToCommit(git, ref.localRef, ref.localSha)),
+    ),
+  );
+  return codes.every((code) => code === EXIT_OK) ? EXIT_OK : EXIT_REFUSED;
+}
+
+function readStdin(io: Io): string {
+  try {
+    return io.stdin();
+  } catch (error) {
+    throw new GateEnvError(
+      `cannot read pre-push input (${(error as Error).message})`,
+    );
+  }
+}
+
+/** Where the hook runs the gate from; see assertGateCommitted. */
+const GATE_PATHS = [':(top).githooks', ':(top)tools/review-gate'] as const;
+
+/**
+ * The hook runs the gate from the working tree, so an uncommitted edit to it
+ * would judge its own push. Refusing keeps the running gate equal to the
+ * committed one. A committed change to the gate on the pushed branch is still
+ * judged by that changed gate until it reaches main; it needs review before
+ * it is committed.
+ */
+function assertGateCommitted(git: Git): void {
+  assertNoHiddenGateFiles(git);
+  const status = git.text([
+    'status',
+    '--porcelain',
+    '--untracked-files=all',
+    '--',
+    ...GATE_PATHS,
+  ]);
+  if (status !== '') {
+    throw new GateEnvError(
+      `the gate itself has uncommitted changes; commit or stash them first:\n${status}`,
+    );
+  }
+}
+
+/**
+ * `git status` skips files flagged assume-unchanged (lowercase tag in
+ * `ls-files -v`; also set by core.ignoreStat) or skip-worktree (tag S).
+ */
+function assertNoHiddenGateFiles(git: Git): void {
+  const hidden = git
+    .text(['ls-files', '-v', '--', ...GATE_PATHS])
+    .split('\n')
+    .filter((entry) => /^(?:[a-z]|S) /.test(entry));
+  if (hidden.length > 0) {
+    throw new GateEnvError(
+      `gate files are hidden from git status (assume-unchanged or skip-worktree); ` +
+        `clear the flag with git update-index:\n${hidden.join('\n')}`,
+    );
+  }
+}
+
+interface Verdict {
+  readonly covered: boolean;
+  readonly message: string;
+}
+
+/** Whether recorded, clean evidence covers `commit` against origin/main. */
+function evaluate(git: Git, commit: string): Verdict {
   const base = mergeBase(git, commit);
   const digest = digestRange(git, base, commit);
   if (digest === EMPTY_DIGEST) {
-    io.out(`review-gate: ${commit} has no changes against origin/main`);
-    return EXIT_OK;
+    return {
+      covered: true,
+      message: `${commit} has no changes against origin/main`,
+    };
   }
   const result = readMarker(markerDir(git), digest);
   if (result.status !== 'ok') {
     const why =
       result.status === 'missing' ? 'no review recorded' : result.reason;
-    return refuse(
-      io,
-      `${why} for these exact changes (${digest}); after a clean review run:\n  ${RECORD_HINT}\n` +
+    return {
+      covered: false,
+      message:
+        `${why} for these exact changes (${digest}); after a clean review run:\n  ${RECORD_HINT}\n` +
         'If a commit hook rewrote files after `record`, review the result and record again.',
-    );
+    };
   }
   const problems = evidenceProblems(
     result.marker,
     requiredReviewers(changedPathsRange(git, base, commit)),
   );
   if (problems.length > 0) {
-    return refuse(io, `${problems.join('; ')} (${digest})`);
+    return { covered: false, message: `${problems.join('; ')} (${digest})` };
   }
-  io.out(
-    `review-gate: review recorded ${result.marker.recordedAt} covers ${commit}`,
-  );
+  return {
+    covered: true,
+    message: `review recorded ${result.marker.recordedAt} covers ${commit}`,
+  };
+}
+
+function report(io: Io, prefix: string, verdict: Verdict): number {
+  if (!verdict.covered) return refuse(io, `${prefix}${verdict.message}`);
+  io.out(printable(`review-gate: ${prefix}${verdict.message}`));
   return EXIT_OK;
+}
+
+/** The commit a pushed object stands for: a tag is followed, a tree or blob fails closed. */
+function peelToCommit(git: Git, localRef: string, sha: string): string {
+  try {
+    return git.text([
+      'rev-parse',
+      '--verify',
+      '--end-of-options',
+      `${sha}^{commit}`,
+    ]);
+  } catch (error) {
+    throw new GateEnvError(
+      `${localRef} (${sha}) does not point at a commit (${(error as Error).message})`,
+    );
+  }
 }
 
 function openGit(io: Io): Git {
@@ -165,12 +299,23 @@ function refuse(io: Io, message: string): number {
 /** Escapes control characters (except newline and tab) so output cannot drive the terminal. */
 function printable(text: string): string {
   return Array.from(text, (char) => {
-    const code = char.charCodeAt(0);
+    const code = char.codePointAt(0) ?? 0;
     const control =
       (code < 0x20 && char !== '\n' && char !== '\t') ||
       (code >= 0x7f && code <= 0x9f);
-    return control ? `\\u${code.toString(16).padStart(4, '0')}` : char;
+    // Bidi overrides, zero-width and line/paragraph separators can make a
+    // line read as something else in a terminal.
+    const invisible = INVISIBLE_FORMAT.test(char);
+    return control || invisible ? escapeCodePoint(code) : char;
   }).join('');
+}
+
+const INVISIBLE_FORMAT = /^[\p{Cf}\p{Zl}\p{Zp}]$/u;
+
+/** `\u001b` style; `\u{e0001}` above U+FFFF, so the digits cannot run on. */
+function escapeCodePoint(code: number): string {
+  const hex = code.toString(16);
+  return code > 0xffff ? `\\u{${hex}}` : `\\u${hex.padStart(4, '0')}`;
 }
 
 function parseRecordArgs(args: readonly string[]) {

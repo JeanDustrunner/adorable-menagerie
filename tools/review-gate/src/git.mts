@@ -33,11 +33,12 @@ const CONFIG_OVERRIDES = [
 ] as const;
 
 /**
- * Variables that change diff output, swap objects or inject config into git.
+ * Variables that change diff output, swap objects, inject config into git
+ * or change how pathspecs such as `:(top)` are read.
  * Case-insensitive: Windows environment names ignore case.
  */
 const DROPPED_ENV =
-  /^GIT_(?:DIFF_OPTS|EXTERNAL_DIFF|REPLACE_REF_BASE|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+)$/i;
+  /^GIT_(?:DIFF_OPTS|EXTERNAL_DIFF|REPLACE_REF_BASE|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+|(?:LITERAL|GLOB|NOGLOB|ICASE)_PATHSPECS)$/i;
 
 /** Validates an object name before it reaches git as an argument. */
 export function parseSha(value: string): string {
