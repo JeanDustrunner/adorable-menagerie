@@ -93,6 +93,10 @@ describe('sanitizeGitEnv', () => {
     GIT_CONFIG_VALUE_0: '/tmp/evil',
     GIT_REPLACE_REF_BASE: 'refs/fake/',
     GIT_GRAFT_FILE: '/tmp/grafts',
+    GIT_LITERAL_PATHSPECS: '1',
+    GIT_GLOB_PATHSPECS: '1',
+    GIT_NOGLOB_PATHSPECS: '1',
+    GIT_ICASE_PATHSPECS: '1',
     git_diff_opts: '--unified=0',
   };
 
@@ -106,6 +110,10 @@ describe('sanitizeGitEnv', () => {
       'GIT_CONFIG_KEY_0',
       'GIT_CONFIG_VALUE_0',
       'GIT_REPLACE_REF_BASE',
+      'GIT_LITERAL_PATHSPECS',
+      'GIT_GLOB_PATHSPECS',
+      'GIT_NOGLOB_PATHSPECS',
+      'GIT_ICASE_PATHSPECS',
       'git_diff_opts',
     ]) {
       expect(env).not.toHaveProperty(key);

@@ -44,6 +44,7 @@ function run(args: readonly string[], cwd = r().dir) {
     out: (line) => out.push(line),
     err: (line) => err.push(line),
     now: () => NOW,
+    stdin: () => '',
   });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
@@ -68,6 +69,21 @@ afterEach(() => {
 });
 
 describe('record', () => {
+  it('warns, but records, when the pre-push hook is not installed', () => {
+    r().write('a.txt', L8);
+    r().git('add', 'a.txt');
+    const result = run(RECORD);
+    expect(result.code).toBe(0);
+    expect(result.err).toContain('core.hooksPath');
+  });
+
+  it('does not warn when the pre-push hook is installed', () => {
+    r().git('config', 'core.hooksPath', '.githooks');
+    r().write('a.txt', L8);
+    r().git('add', 'a.txt');
+    expect(run(RECORD).err).toBe('');
+  });
+
   it('writes a marker for the staged change set', () => {
     r().write('a.txt', L8);
     r().git('add', 'a.txt');

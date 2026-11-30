@@ -1,0 +1,11 @@
+#!/bin/sh
+# Pre-push gate: refuses a push unless a recorded review covers the exact
+# changes of every pushed ref (see README, "Pre-push hook"). Never bypass it
+# with --no-verify. Installed by `npm install` / `npm ci` (core.hooksPath).
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: node is not on PATH, so the review gate cannot run; push refused" >&2
+  exit 2
+fi
+
+exec node tools/review-gate/src/bin.mts pre-push "$@"
