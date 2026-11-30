@@ -92,6 +92,22 @@ describe('default theme contrast', () => {
     ).toBeGreaterThanOrEqual(min);
   });
 
+  // Not text contrast: visual separation the owner asked for (2026-11-30).
+  it("lets the illustrations' pale paint (#e4ccc0) show on the page", () => {
+    expect(
+      contrast('#e4ccc0', resolveColour('--color-background')),
+    ).toBeGreaterThanOrEqual(1.4);
+  });
+
+  it('keeps cards visibly apart from the page', () => {
+    expect(
+      contrast(
+        resolveColour('--color-card'),
+        resolveColour('--color-background'),
+      ),
+    ).toBeGreaterThanOrEqual(1.15);
+  });
+
   it('declares a faint-decoration opacity of at most 0.2', () => {
     expect(faintOpacity).toBeGreaterThan(0);
     expect(faintOpacity).toBeLessThanOrEqual(0.2);

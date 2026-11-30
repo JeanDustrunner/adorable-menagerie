@@ -38,10 +38,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SkipLink />
         <DemoNotice />
         <SiteHeader />
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
-        <VillageRow />
+        {/* Wide screens paint the side houses on this wrapper, so they run on
+            behind the village row down to the footer. */}
+        <div className="page-decor">
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+          <VillageRow />
+        </div>
         <SiteFooter />
       </body>
     </html>

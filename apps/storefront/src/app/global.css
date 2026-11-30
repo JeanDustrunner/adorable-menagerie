@@ -40,6 +40,7 @@ body {
 main {
   --decor-faint-opacity: 0.14;
 
+  min-height: 60vh;
   position: relative;
   isolation: isolate;
 }
@@ -57,20 +58,19 @@ main {
   }
 }
 
-/* Wide screens: whole strips of houses in the margins outside --content-max. */
+/*
+ * Wide screens: houses in the margins outside --content-max, four per side in
+ * equal cells, repeating down the page. They are painted on the wrapper of
+ * <main> and the village row, so the last ones stand behind the village
+ * instead of stopping above it (owner's choice, 2026-11-30).
+ */
 @media (width >= 96rem) {
-  main {
+  .page-decor {
     --decor-width: min(calc((100vw - var(--content-max)) / 2 - 3rem), 14rem);
 
     background-image:
       url('/decor/houses-left.webp'), url('/decor/houses-right.webp');
-    /*
-     * Only between header and footer. `space` draws whole strips only; the
-     * min-height keeps at least one strip (about 36.5rem at full size) whole on
-     * short pages.
-     */
-    min-height: 37rem;
-    background-repeat: no-repeat space;
+    background-repeat: no-repeat repeat;
     background-position:
       left 1.5rem top,
       right 1.5rem top;
@@ -95,10 +95,6 @@ h3 {
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
-}
-
-main {
-  min-height: 60vh;
 }
 
 /* The skip link moves focus here; the main area itself needs no focus ring. */

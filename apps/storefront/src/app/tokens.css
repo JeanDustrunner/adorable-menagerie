@@ -11,10 +11,16 @@ html {
   /*
    * Palette: Menażeria (default since 2026-11-27), measured from the owner's
    * illustrations: cream paper, blush, mustard, plum, dusty teal and the logo's
-   * deep green. The slots keep their old names so the roles below need no change.
+   * deep green. The slots keep their old names; on 2026-11-30 the page and card
+   * roles swapped slots (see below).
    */
-  --brand-50: #f8f3ef; /* light paper: cards */
-  --brand-100: #ede4dd; /* illustration paper: page background */
+  /*
+   * 2026-11-30: the page moved to warm white and the cream paper to the cards,
+   * so the illustrations' pale paint (#e4ccc0) shows on the page (owner's choice
+   * from rendered options; ADR-0005 amendment).
+   */
+  --brand-50: #faf7f4; /* warm white: page background */
+  --brand-100: #ede4dd; /* illustration paper: cards */
   --brand-200: #dccbc2; /* borders */
   --brand-300: #e9d1c9; /* blush */
   --brand-400: #d1ad87; /* mustard */
@@ -27,10 +33,10 @@ html {
   --accent-b: #a9c3c9; /* light dusty teal */
 
   /* Roles */
-  --color-background: var(--brand-100);
+  --color-background: var(--brand-50);
   --color-text: var(--brand-900);
   --color-text-muted: var(--brand-800);
-  --color-card: var(--brand-50);
+  --color-card: var(--brand-100);
   --color-border: var(--brand-200);
   --color-primary: var(--brand-700);
   --color-primary-hover: var(--brand-800);

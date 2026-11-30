@@ -6,6 +6,11 @@
   height: 6rem;
   margin-top: 3rem;
   background: url('/decor/village-row.webp') center bottom / auto 100% repeat-x;
+  /*
+   * The drawings have no outlines; a soft shadow keeps their shapes apart from
+   * the side houses standing behind them. drop-shadow follows each drawing.
+   */
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.3));
 }
 
 @media (max-width: 767px) {

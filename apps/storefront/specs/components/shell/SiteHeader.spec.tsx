@@ -29,6 +29,14 @@ describe('SiteHeader', () => {
     ).toBe('Urocza Menażeria');
   });
 
+  it('asks for the logo at its displayed size, so 2x screens fetch 2x, not 4x', () => {
+    render(<SiteHeader items={items} />);
+    const logo = screen.getByRole('banner').querySelector('img');
+    // Shown at 4rem (64 px); the source is 320x335.
+    expect(logo?.getAttribute('width')).toBe('64');
+    expect(logo?.getAttribute('height')).toBe('67');
+  });
+
   it('shows the tagline next to the name', () => {
     render(<SiteHeader items={items} />);
     expect(screen.getByText('friends made with love')).toBeTruthy();

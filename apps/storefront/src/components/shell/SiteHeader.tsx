@@ -19,8 +19,8 @@ export function SiteHeader({ items = visibleNavItems() }: SiteHeaderProps) {
           className={styles.logo}
           src="/decor/logo.webp"
           alt=""
-          width={128}
-          height={134}
+          width={64}
+          height={67}
           loading="eager"
         />
         <Link className={styles.brand} href="/">

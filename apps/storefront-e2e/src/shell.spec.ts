@@ -115,13 +115,17 @@ test.describe('mobile menu', () => {
 });
 
 test.describe('side decoration', () => {
+  // The side houses are painted on the element that wraps <main> and the
+  // village row, so they can run on behind the village.
   function mainStyle(
     page: Page,
     property: 'backgroundImage' | 'backgroundSize',
   ) {
     return page.evaluate(
       (prop) =>
-        getComputedStyle(document.querySelector('main') as Element)[prop],
+        getComputedStyle(
+          (document.querySelector('main') as Element).parentElement as Element,
+        )[prop],
       property,
     );
   }
@@ -156,17 +160,21 @@ test.describe('side decoration', () => {
       await page.goto('/toys');
       expect(await mainStyle(page, 'backgroundImage')).toBe('none');
       const layer = await page.evaluate(() => {
-        const style = getComputedStyle(
-          document.querySelector('main') as Element,
-          '::before',
-        );
+        const main = document.querySelector('main') as Element;
+        const style = getComputedStyle(main, '::before');
         return {
+          content: style.content,
+          height: parseFloat(style.height),
+          mainHeight: main.getBoundingClientRect().height,
           image: style.backgroundImage,
           zIndex: style.zIndex,
           pointerEvents: style.pointerEvents,
         };
       });
       expect(layer.image).toContain('houses-pattern.webp');
+      // Declared styles survive even when no box is generated; these do not.
+      expect(layer.content).not.toBe('none');
+      expect(Math.abs(layer.height - layer.mainHeight)).toBeLessThan(1);
       // Painted behind the content, and never in the way of a click.
       expect(layer.zIndex).toBe('-1');
       expect(layer.pointerEvents).toBe('none');
@@ -175,6 +183,48 @@ test.describe('side decoration', () => {
       );
     });
   }
+
+  test('drops the faint pattern in forced-colours mode', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/toys');
+    const pattern = await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector('main') as Element, '::before')
+          .backgroundImage,
+    );
+    expect(pattern).toBe('none');
+  });
+
+  test('runs the side houses down behind the shadowed village row', async ({
+    page,
+  }) => {
+    // Owner's choice (2026-11-30): houses repeat down the whole page and the
+    // last ones stand behind the village, which has a soft shadow.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto('/');
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector('main') as Element;
+      const wrapper = main.parentElement as Element;
+      const village = main.nextElementSibling as Element;
+      const style = getComputedStyle(wrapper);
+      return {
+        villageInWrapper: wrapper.contains(village),
+        villageHidden: village.getAttribute('aria-hidden'),
+        repeat: style.backgroundRepeat,
+        wrapperBottom: wrapper.getBoundingClientRect().bottom,
+        villageBottom: village.getBoundingClientRect().bottom,
+        villageFilter: getComputedStyle(village).filter,
+      };
+    });
+    expect(layout.villageInWrapper).toBe(true);
+    expect(layout.villageHidden).toBe('true');
+    // `no-repeat repeat`; some engines report it as the shorthand repeat-y.
+    expect(['repeat-y', 'no-repeat repeat']).toContain(layout.repeat);
+    // The houses reach the footer, so the village row stands in front of them.
+    expect(layout.wrapperBottom).toBeCloseTo(layout.villageBottom, 0);
+    expect(layout.villageFilter).toContain('drop-shadow');
+  });
 
   test('drops the faint pattern for people who ask for more contrast', async ({
     page,
